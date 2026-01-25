@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+__pycache__/
+*.pyc
+
+
+# Virtual env
+venv/
+
+# Data & outputs
+Dataset/
+checkpoints/
+
+__init__.py/
+
+# Model weights
+*.pth
+*.pt
+*.ckpt
+*.npy
+_init_.py/
+apppppp.py
+psedocode.py/
+run.py/
+
+
+
+# OS
+.DS_Store

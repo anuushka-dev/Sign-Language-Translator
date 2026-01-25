@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+torch
+torchvision
+opencv-python
+numpy
+mediapipe
+pillow
+python-multipart
+
+uvicorn app:app --host 127.0.0.1 --port 8000 --reload
