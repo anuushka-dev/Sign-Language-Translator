@@ -1,181 +1,56 @@
-# 🚀 Sign Language Translator — Real-Time Multimodal ASL Recognition  
-### Deep Learning · FastAPI Backend · React Frontend · WebSocket Streaming · TTS Enabled
+# ASL alphabet recognition
 
-This project is a **real-time Sign Language Translator** that converts American Sign Language (ASL) gestures into text and speech.  
-It uses a **multimodal deep learning model** (RGB + skeleton landmarks) with temporal smoothing and confusion-group resolution for highly stable predictions.
+This prototype combines an RGB frame with a drawing of hand landmarks to classify the 26 letters of the American Sign Language alphabet and two editing symbols. It handles isolated signs. Continuous signing, grammar and sentence translation are outside its scope.
 
-The system is built for **real-world usability**, **speed**, and **accuracy**, replicating the exact behavior of the Streamlit demo while transitioning to a production-grade FastAPI backend and React frontend.
+[Case study](https://anushkadev.vercel.app/sign-language) · [Per-class results](Results/evaluation-output/per_class_accuracy.txt) · [Confusion matrix](Results/evaluation-output/confusion_matrix_normalized.png) · [First version](https://github.com/anuushka-dev/Sign-Language-translator-v1)
 
----
+## What the model sees
 
-## 🌟 Features
+The [PyTorch model](models/multimodal.py) uses EfficientNet-B0 for RGB images and a smaller convolutional network for skeleton images. Each branch produces 128 features. A classifier combines the two vectors into 28 scores.
 
-### ✔ Multimodal Deep Learning  
-- RGB hand crop  
-- MediaPipe skeleton image  
-- Fused in a custom ASL multimodal model
+A single frame can confuse similar hand shapes. The [WebSocket service](backend/app.py) looks at a one-second window, requires at least five predictions and accepts a symbol when it has at least 60% of the votes. It then holds that symbol briefly.
 
-### ✔ Real-Time Recognition  
-- FastAPI handles camera + inference  
-- WebSocket pushes stable predictions to React
+## Results
 
-### ✔ Temporal Stability Engine  
-Prevents flickering predictions using:
-- Sliding prediction window  
-- Majority vote  
-- Dominance threshold  
-- Lock duration  
-- Extra delay for ambiguous signs  
+The recorded evaluation shows where the model still struggles. For example, K scored 88.89% and V scored 89.19% on their respective samples. These figures describe the saved evaluation split. They do not measure recognition for a new signer, camera or background.
 
-### ✔ Confusion Group Resolution  
-Handles visually similar signs such as:  
-- A/S/E/M/N/T  
-- B/V/W/F/U  
-- I/L/G  
-- P/D  
-- J/Z (motion signs)
+![Accuracy by symbol in the original evaluation](Results/evaluation-output/per_class_accuracy.png)
 
-### ✔ Text-to-Speech  
-Backend TTS powered by `pyttsx3`, with optional Hindi translation.
+## Explore without a model
 
-### ✔ Fullstack Architecture  
-- **Backend:** FastAPI, PyTorch, MediaPipe, OpenCV  
-- **Frontend:** React + Vite  
-- **Communication:** WebSocket + Base64 JPEG frames  
+The [React client](frontend/) lets you inspect all 28 recorded scores and try the text builder with manually selected symbols. It runs without a camera, server or model. Use Node.js 22.12 or later.
 
----
-
-## 🏗 Architecture Overview
-
-Camera (Backend OpenCV)
-↓
-MediaPipe Hands → Skeleton
-↓
-ASL Multimodal Model (RGB + Keypoints)
-↓
-Temporal Smoothing Logic
-↓
-WebSocket Streaming
-↓
-React UI (Live Video + Predictions)
-
-
-Backend handles **all heavy-lifting** for maximum accuracy.  
-Frontend only displays video stream & predictions.
-
----
-
-## 📂 Project Structure
-
-/backend
-├── main.py
-├── models/
-│ └── multimodal.py
-├── checkpoints/
-│ └── stage3_FINAL.pth
-├── utils/
-
-/frontend
-├── src/
-│ ├── App.jsx
-│ ├── components/
-│ │ ├── WebcamPanel.jsx
-│ │ └── OutputPanel.jsx
-│ └── index.css
-├── package.json
-└── vite.config.js
-
-
----
-
-## ⚙️ Backend Setup (FastAPI)
-
-### 1. Create environment
-```bash
-cd backend
-python -m venv venv
-venv/Scripts/activate
-2. Install dependencies
-pip install -r requirements.txt
-3. Run backend
-uvicorn main:app --reload
-Backend URL:
-
-http://localhost:8000
-ws://localhost:8000/ws
-🎨 Frontend Setup (React + Vite)
-1. Install dependencies
+```sh
 cd frontend
-npm install
-2. Run Dev Server
+npm ci
 npm run dev
-Frontend URL:
+```
 
-http://localhost:5173
-🔊 Text-to-Speech API
-POST /speak
-Payload:
-{
-  "text": "HELLO WORLD",
-  "lang": "en"
-}
-Hindi translation is supported using GoogleTranslator.
+## Local recognition
 
-⚠️ Known Issues (Currently Being Fixed)
-1. Backend accuracy not 100% identical to the Streamlit version
-MediaPipe differences
+The public repository excludes the training data and weights. For live inference, provide a trusted 28-class PyTorch state dictionary at `checkpoints/stage3_FINAL.pth` or set `ASL_MODEL_PATH`. The [label order](inference_config.py) matches the sorted uppercase training folders, including `DEL` and `SPACE`.
 
-Cropping differences
+From the repository root, use a Python 3.11 virtual environment and choose one of the following interfaces. Torchvision may download ImageNet weights on first use.
 
-Skeleton drawing mismatch
+**Webcam and speech** · The [Streamlit interface](run.py) uses the camera and speech engine on the machine running Python. On Linux, pyttsx3 may require eSpeak.
 
-Temporal logic needs final calibration
+```sh
+python -m pip install -r backend/requirements.txt
+python -m pip install streamlit pyttsx3
+python -m streamlit run run.py
+```
 
-2. Left-hand flipping not yet perfectly canonicalised
-Backend must always convert the input to a right-hand coordinate system.
+**WebSocket API** · To integrate your own local client, run the following commands.
 
-3. Skeleton coloring (red nodes + white edges)
-Not yet implemented exactly like your Streamlit dataset.
+```sh
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```
 
-4. Video sending behavior still unstable on slower networks
-Frame encoding being optimized.
+Send JPEG data URLs as text frames to `ws://127.0.0.1:8000/ws`. A reply such as `{"symbol":"A"}` represents one recognition result. A dash means that no stable symbol is available. The client handles text assembly.
 
-🧪 Usage Tips
-✔ Use your right hand for best results
-✔ Keep background clean
-✔ Hold signs steady for ~1 second
-✔ Ensure good lighting
+## Training notes
 
-Hardest signs:
+[train.py](train.py) expects paired RGB and skeleton images under `Dataset/ASL_Dataset/train` and `Dataset/Type_05_(Enhanced_Skeleton)/train` with matching filenames in each class directory. Set `ASL_DATASET` to change the dataset root. Install Matplotlib and tqdm in addition to the backend requirements for training. Checkpoints are written under `Results/training_results/checkpoints/`.
 
-I, L, G
-
-A, S, E
-
-P, D
-
-J, Z (motion)
-
-🧭 Roadmap
- Perfect backend ↔ Streamlit behavior match
-
- Rebuild skeleton drawing to match dataset
-
- Expand to word-level / sentence-level recognition
-
- Mobile / edge deployment
-
- Add model retraining scripts
-
- Add FPS + latency display
-
-🤝 Contributing
-Contributions, bug reports, and suggestions are welcome.
-Please include logs, screenshots, and reproduction steps.
-
-📜 License
-MIT License — free to use for personal and commercial projects.
-
-💬 Closing Note
-This system is one of the most advanced letter-level ASL recognition pipelines built with multimodal deep learning and temporal stability logic.
-Once the backend is fully aligned with the Streamlit demo, it will achieve state-of-the-art performance for static ASL signs.
+[Anushka](https://github.com/anuushka-dev) · MIT License

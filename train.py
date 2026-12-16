@@ -72,10 +72,11 @@ def finger_target(sign):
 
 # DATA PATHS
 
-RGB_ROOT  = "C:\MYDOWNLOADS\MYPROJECT\SIGN-LANGUAGE-TRANSLATOR-V3\Dataset\ASL_Dataset"
-SKEL_ROOT = "C:\MYDOWNLOADS\MYPROJECT\SIGN-LANGUAGE-TRANSLATOR-V3\Dataset\Type_05_(Enhanced_Skeleton)"
+DATA_ROOT = os.getenv("ASL_DATASET", "Dataset")
+RGB_ROOT = os.path.join(DATA_ROOT, "ASL_Dataset")
+SKEL_ROOT = os.path.join(DATA_ROOT, "Type_05_(Enhanced_Skeleton)")
 
-OUT_DIR   = "Results\training_results"
+OUT_DIR = os.path.join("Results", "training_results")
 CKPT_DIR  = f"{OUT_DIR}/checkpoints"
 GRAPH_DIR = f"{OUT_DIR}/graphs"
 

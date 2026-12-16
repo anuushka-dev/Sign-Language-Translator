@@ -29,8 +29,9 @@ __init__.py
 
 # OS 
 .DS_Store
+desktop.ini
+.venv/
 
 
 apppppp.py
 psedocode.py
-run.py

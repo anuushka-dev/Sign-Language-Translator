@@ -1,10 +1,21 @@
-#==============Streamlit Demo================#
-#   Sign Language Translator #
-#=========================================#
+"""Local webcam and speech demo for the ASL alphabet classifier."""
 
-import os, time, cv2, torch
-import numpy as np
+import time
 import streamlit as st
+from inference_config import CLASS_NAMES, MODEL_PATH
+
+st.set_page_config(page_title="ASL alphabet recognition", layout="wide")
+st.title("ASL alphabet recognition")
+st.caption("Multimodal recognition of individual signs · Research prototype")
+
+if not MODEL_PATH.is_file():
+    st.info("To enable the webcam demo, set ASL_MODEL_PATH to a trusted checkpoint and restart Streamlit.")
+    st.markdown("[View the evaluation results](https://github.com/anuushka-dev/Sign-Language-Translator/tree/main/Results/evaluation-output)")
+    st.stop()
+
+import cv2
+import torch
+import numpy as np
 import mediapipe as mp
 import pyttsx3
 
@@ -12,10 +23,6 @@ from torchvision import transforms
 import torch.nn.functional as F
 from collections import deque, Counter
 from models.multimodal import ASLMultimodalModel
-
-
-MODEL_PATH = r"C:\MYDOWNLOADS\MYPROJECT\SIGN-LANGUAGE-TRANSLATOR-V3\checkpoints\stage3_FINAL.pth"
-TRAIN_ROOT = r"C:\MYDOWNLOADS\MYPROJECT\SIGN-LANGUAGE-TRANSLATOR-V3\Dataset\ASL_Dataset\train"
 
 
 IMG_SIZE = 128
@@ -34,7 +41,6 @@ CONFUSION_GROUPS = {
     "T": ["A","S","E","M","N","T"],
     "S": ["A","S","E","M","N","T"],
     "E": ["A","S","E","M","N","T"],
-    "I": ["I","J"],
     "J": ["I","J"],
     "B": ["B","W","V","F","U"],
     "F": ["B","W","V","F","U"],
@@ -53,34 +59,8 @@ CONFUSION_GROUPS = {
 
 AMBIGUOUS_SIGNS = ["I","L","G","Z","P","D"]
 
-CLASS_NAMES = sorted([
-    d for d in os.listdir(TRAIN_ROOT)
-    if d.isalpha() or d.upper() in ["DEL","SPACE"]
-])
-
-
-st.set_page_config(page_title="Sign Language Translator", layout="wide")
-
-st.markdown(
-    """
-    <div style="text-align:center; margin-top:20px;">
-        <h1 style="font-size:70px; margin-bottom:18px;">
-            Sign Language Translator
-        </h1>
-        <p style="font-size:36px; margin-bottom:40px;">
-            Real-time · Stable · Speech-enabled
-        </p>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
-
-
 if "sentence_buffer" not in st.session_state:
     st.session_state.sentence_buffer = ""
-
-if "sentence" not in st.session_state:
-    st.session_state.sentence = ""
 
 if "last_added" not in st.session_state:
     st.session_state.last_added = ""
@@ -92,7 +72,7 @@ if "final_pred" not in st.session_state:
 @st.cache_resource
 def load_model():
     model = ASLMultimodalModel(num_classes=len(CLASS_NAMES)).to(DEVICE)
-    model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
+    model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE, weights_only=True))
     model.eval()
     return model
 
@@ -153,13 +133,9 @@ with left:
 with right:
     st.subheader("Sentence Builder")
 
-    pred_box = st.markdown(" Prediction: **-**")
+    pred_box = st.empty()
 
-    st.text_area(
-        "Recognized Text",
-        height=160,
-        key="sentence"
-    )
+    sentence_box = st.empty()
 
     auto_add = st.toggle("Auto Add Stable Letter")
 
@@ -195,11 +171,18 @@ if speak_btn:
         tts_engine.runAndWait()
 
 # Sync buffer → UI safely
-if st.session_state.sentence != st.session_state.sentence_buffer:
-    st.session_state.sentence = st.session_state.sentence_buffer
+def show_sentence():
+    sentence_box.text(st.session_state.sentence_buffer or "Recognized text will appear here.")
+
+
+show_sentence()
 
 if start:
-    cap = cv2.VideoCapture(find_camera())
+    camera = find_camera()
+    if camera is None:
+        st.warning("No local webcam was found.")
+        st.stop()
+    cap = cv2.VideoCapture(camera)
     pred_buffer, time_buffer = deque(), deque()
     locked_pred, lock_time = None, 0
 
@@ -261,6 +244,7 @@ if start:
             if final_pred != st.session_state.last_added:
                 st.session_state.sentence_buffer += final_pred
                 st.session_state.last_added = final_pred
+                show_sentence()
 
         pred_box.markdown(f"Prediction: **{final_pred}**")
 

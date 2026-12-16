@@ -12,7 +12,6 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 import mediapipe as mp
-import pyttsx3
 
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -20,9 +19,12 @@ if PROJECT_ROOT not in sys.path:
     sys.path.append(PROJECT_ROOT)
 
 from models.multimodal import ASLMultimodalModel
+from inference_config import CLASS_NAMES, MODEL_PATH
 
-
-MODEL_PATH = r"C:\MYDOWNLOADS\MYPROJECT\SIGN-LANGUAGE-TRANSLATOR-V3\checkpoints\stage3_FINAL.pth"
+if not MODEL_PATH.is_file():
+    raise FileNotFoundError(
+        "Set ASL_MODEL_PATH to a trusted 28-class checkpoint. See README.md for details."
+    )
 
 IMG_SIZE = 128
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -39,7 +41,6 @@ CONFUSION_GROUPS = {
     "T": ["A","S","E","M","N","T"],
     "S": ["A","S","E","M","N","T"],
     "E": ["A","S","E","M","N","T"],
-    "I": ["I","J"],
     "J": ["I","J"],
     "B": ["B","W","V","F","U"],
     "F": ["B","W","V","F","U"],
@@ -58,13 +59,6 @@ CONFUSION_GROUPS = {
 
 AMBIGUOUS_SIGNS = ["I","L","G","Z","P","D"]
 
-CLASS_NAMES = [
-    "A","B","C","D","E","F","G","H","I","J",
-    "K","L","M","N","O","P","Q","R","S","T",
-    "U","V","W","X","Y","Z","DEL","SPACE"
-]
-
-
 app = FastAPI(title="Sign Language Translator")
 
 app.add_middleware(
@@ -77,7 +71,7 @@ app.add_middleware(
 
 
 model = ASLMultimodalModel(num_classes=len(CLASS_NAMES)).to(DEVICE)
-model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
+model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE, weights_only=True))
 model.eval()
 
 
@@ -193,10 +187,3 @@ async def ws_endpoint(ws: WebSocket):
 @app.get("/")
 def root():
     return {"status": "FastAPI ASL backend (Streamlit-equivalent)"}
-
-
-
-
-
-
-
