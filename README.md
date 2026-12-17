@@ -4,6 +4,18 @@ This prototype combines an RGB frame with a drawing of hand landmarks to classif
 
 [Case study](https://anushkadev.vercel.app/sign-language) · [Per-class results](Results/evaluation-output/per_class_accuracy.txt) · [Confusion matrix](Results/evaluation-output/confusion_matrix_normalized.png) · [First version](https://github.com/anuushka-dev/Sign-Language-translator-v1)
 
+## Run in GitHub Codespaces
+
+[Open ASL alphabet explorer in Codespaces](https://codespaces.new/anuushka-dev/Sign-Language-Translator). Choose `main`, click **Create codespace**, then open **Terminal → New Terminal** and run this from the repository root.
+
+```sh
+bash .devcontainer/run.sh
+```
+
+When the server is ready, open **Ports → 5173 → Open in Browser**. Inspect the recorded per-letter results and select symbols to build a sentence. This client works without camera access or a checkpoint. Follow [local recognition](#local-recognition) for the separate inference service.
+
+Press **Ctrl+C** to stop the server. Save your changes and [stop the codespace](https://github.com/codespaces) to end compute usage.
+
 ## What the model sees
 
 The [PyTorch model](models/multimodal.py) uses EfficientNet-B0 for RGB images and a smaller convolutional network for skeleton images. Each branch produces 128 features. A classifier combines the two vectors into 28 scores.
